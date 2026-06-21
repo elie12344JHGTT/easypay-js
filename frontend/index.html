@@ -1,0 +1,70 @@
+<!DOCTYPE html>
+<html lang="fr">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>EasyPay JS</title>
+
+    <link rel="stylesheet" href="css/style.css">
+</head>
+
+<body>
+
+    <div class="container">
+
+        <div class="card">
+
+            <h1>EasyPay</h1>
+            <p>Paiement via API JavaScript</p>
+
+            <form id="paymentForm">
+
+                <div class="payment-methods">
+                    <label>
+                        <input type="radio" name="method" value="MOBILE_MONEY" checked onchange="togglePhoneField()"> Mobile Money
+                    </label>
+                    <label>
+                        <input type="radio" name="method" value="CREDIT_CARD" onchange="togglePhoneField()"> Carte Bancaire
+                    </label>
+                </div>
+
+                <input type="text" id="customer_name" placeholder="Nom complet" required>
+                <input type="email" id="customer_email" placeholder="Adresse email" required>
+                <input type="tel" id="customer_phone" placeholder="Téléphone (ex: 82...)" required>
+                <input type="number" id="amount" placeholder="Montant" required>
+                <textarea id="description" placeholder="Description"></textarea>
+
+                <button type="submit" id="payButton">
+                    <span id="btnText">Payer maintenant</span>
+                    <span id="spinner" class="spinner" style="display: none;"></span>
+                </button>
+
+            </form>
+
+            <script>
+                function togglePhoneField() {
+                    const method = document.querySelector('input[name="method"]:checked').value;
+                    const phoneField = document.getElementById('customer_phone');
+                    if (method === 'MOBILE_MONEY') {
+                        phoneField.style.display = 'block';
+                        phoneField.required = true;
+                    } else {
+                        phoneField.style.display = 'none';
+                        phoneField.required = false;
+                        phoneField.value = ''; // Clear value
+                    }
+                }
+            </script>
+
+            <div id="message"></div>
+
+        </div>
+
+    </div>
+
+    <script src="assets/js/easypay.js"></script>
+
+</body>
+
+</html>
