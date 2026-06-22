@@ -67,9 +67,9 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
         // API 1 : Paiement par Carte Bancaire (avec redirection)
         const ccData = {
             ...baseData,
-            success_url: baseUrl + "/success.html",
-            error_url: baseUrl + "/error.html",
-            cancel_url: baseUrl + "/cancel.html",
+            success_url: "https://easypay-js-frontend.onrender.com/success.html",
+            error_url: "https://easypay-js-frontend.onrender.com/error.html",
+            cancel_url: "https://easypay-js-frontend.onrender.com/cancel.html",
             language: "FR",
             channels: [{ channel: "CREDIT CARD" }]
         };
