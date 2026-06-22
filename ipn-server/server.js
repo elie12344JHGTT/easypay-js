@@ -4,11 +4,15 @@ const cors = require('cors');
 const fs = require('fs');
 const path = require('path');
 
+// Initialisation de l'application Express
 const app = express();
+// Le port sur lequel le serveur va écouter (3000 par défaut si non spécifié dans l'environnement)
 const PORT = process.env.PORT || 3000;
 
-// Middlewares
+// Middlewares (Intermédiaires)
+// cors() permet d'accepter les requêtes d'autres domaines (évite les erreurs Cross-Origin)
 app.use(cors());
+// bodyParser.json() permet à Express de lire automatiquement le corps des requêtes en format JSON
 app.use(bodyParser.json());
 
 // Chemin vers le fichier de log
@@ -19,12 +23,15 @@ if (!fs.existsSync(path.join(__dirname, 'logs'))) {
     fs.mkdirSync(path.join(__dirname, 'logs'));
 }
 
-// Endpoint IPN : Réception des notifications POST d'EasyPay
+// Endpoint IPN (Webhook) : C'est ici qu'EasyPay enverra automatiquement une requête POST
+// pour nous informer du succès ou de l'échec d'un paiement, sans intervention humaine.
 app.post('/ipn', (req, res) => {
+    // req.body contient les données JSON envoyées par EasyPay
     const data = req.body;
     const timestamp = new Date().toISOString();
 
-    // Vérifier si la structure contient "transaction" et "payment"
+    // On vérifie d'abord que la structure du JSON reçu correspond bien à ce qu'on attend d'EasyPay
+    // (Il doit contenir les objets "transaction" et "payment")
     if (data && data.transaction && data.payment) {
         const orderRef = data.transaction.order_ref;
         const easypayRef = data.transaction.reference;
@@ -46,7 +53,8 @@ app.post('/ipn', (req, res) => {
 
         console.log(logMessage.trim());
         
-        // Répondre à EasyPay pour accuser réception (HTTP 200 OK)
+        // TRÈS IMPORTANT : Il faut toujours répondre à EasyPay avec un statut HTTP 200 (OK)
+        // Sinon, EasyPay pensera que notre serveur est en panne et renverra la notification plusieurs fois.
         res.status(200).json({ status: "success", message: "Notification IPN traitée avec succès" });
     } else {
         console.warn(`[${timestamp}] IPN INVALIDE reçue:`, data);

@@ -1,7 +1,10 @@
 document.getElementById("paymentForm").addEventListener("submit", function (e) {
     e.preventDefault();
 
+    // Génération d'une référence de commande unique basée sur le timestamp actuel
     const orderRef = "CMD" + Date.now();
+
+    // Récupération de l'URL de base (ex: http://localhost/easypay-js/frontend) pour construire les liens de retour dynamiques si besoin
     const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/'));
 
     const methodInput = document.querySelector('input[name="method"]:checked');
@@ -32,17 +35,23 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
         customer_email: document.getElementById("customer_email").value,
     };
 
+    // Identifiants d'API EasyPay (À remplacer par vos vraies clés en production)
+    // cid = Correlation ID
+    // token = Publishable Key (JWT)
     const cid = encodeURIComponent("Y05BeXZ4MEk0NThLM3cwNFA3aW9hclhiL2VyQWdkKzB2SklqZjNIYkNGMGhLV0hLSWJiUTZTdz0=");
     const token = encodeURIComponent("eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9.eyJpYXQiOjE3NjI3MzgwNjksImp0aSI6Im9tdUFMcWc1UFNMS3daekRscEFxcWxJbmQ5eVJVRnhacUZRUXFPbWlsbFE9IiwiaXNzIjoiZUNvbVNBUy1TZWN1cmVkU2VydmVyIiwibmJmIjoxNzYyNzM4MDc5LCJleHAiOjE3NjI3NDUyNzksImRhdGEiOnsidXNlcklkIjoxODMxM319.-gSjHQjARH2fEUTrS6Vx4dl4-HAt9ek8Bh4owTb9Hrk");
 
     if (isMobileMoney) {
-        // API 4 : Paiement Mobile Money Direct (sans redirection)
+        // Préparation des données spécifiques au Mobile Money (ajoute le numéro de téléphone)
         const mobileMoneyData = {
             ...baseData,
             customer_phone: document.getElementById("customer_phone").value
         };
 
-        fetch(`https://www.e-com-easypay.com/sandbox/mobile-money/payment?cid=${cid}&token=${token}`, {
+        // Appel à l'API d'initialisation Mobile Money (pas de redirection nécessaire)
+        // Remarque : Passage en mode '/v2/' demandé.
+
+        fetch(`https://www.e-com-easypay.com/v2/mobile-money/payment?cid=${cid}&token=${token}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(mobileMoneyData)
@@ -64,7 +73,8 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
             });
 
     } else {
-        // API 1 : Paiement par Carte Bancaire (avec redirection)
+        // Préparation des données spécifiques à la Carte Bancaire
+        // L'API a besoin des URLs de redirection (success, error, cancel) pour renvoyer le client après le paiement sur la page de la banque
         const ccData = {
             ...baseData,
             success_url: "https://easypay-js-frontend.onrender.com/success.html",
@@ -74,7 +84,7 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
             channels: [{ channel: "CREDIT CARD" }]
         };
 
-        fetch(`https://www.e-com-easypay.com/sandbox/payment/initialization?cid=${cid}&token=${token}`, {
+        fetch(`https://www.e-com-easypay.com/v2/payment/initialization?cid=${cid}&token=${token}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(ccData)
@@ -83,7 +93,7 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
             .then(response => {
                 if (response.code == 1) {
                     btnText.innerText = "Redirection vers la banque...";
-                    window.location.href = "https://www.e-com-easypay.com/sandbox/payment/initialization?reference=" + response.reference;
+                    window.location.href = "https://www.e-com-easypay.com/v2/payment/initialization?reference=" + response.reference;
                 } else {
                     showError(response.message || "Erreur d'initialisation de la carte bancaire");
                 }
@@ -103,7 +113,8 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
         spinner.style.display = 'none';
     }
 
-    // Fonction de vérification régulière du statut (Polling)
+    // Fonction de vérification régulière du statut du paiement Mobile Money (Polling)
+    // Elle interroge l'API EasyPay toutes les 5 secondes pour savoir si le client a tapé son code PIN sur son téléphone
     function startPolling(reference, baseUrl) {
         let attempts = 0;
         const maxAttempts = 24; // 24 * 5s = 120s timeout (2 minutes max)
@@ -116,7 +127,7 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
                 return;
             }
 
-            fetch(`https://www.e-com-easypay.com/sandbox/payment/${reference}/checking-payment`, {
+            fetch(`https://www.e-com-easypay.com/v2/payment/${reference}/checking-payment`, {
                 method: "POST"
             })
                 .then(res => res.json())
