@@ -3,10 +3,10 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
 
     const orderRef = "CMD" + Date.now();
     const baseUrl = window.location.href.substring(0, window.location.href.lastIndexOf('/'));
-    
+
     const methodInput = document.querySelector('input[name="method"]:checked');
     if (!methodInput) return;
-    
+
     const method = methodInput.value;
     const isMobileMoney = method === 'MOBILE_MONEY';
 
@@ -26,7 +26,7 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
     const baseData = {
         order_ref: orderRef,
         amount: parseFloat(document.getElementById("amount").value),
-        currency: "USD",
+        currency: document.getElementById("currency").value,
         description: document.getElementById("description").value,
         customer_name: document.getElementById("customer_name").value,
         customer_email: document.getElementById("customer_email").value,
@@ -42,26 +42,26 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
             customer_phone: document.getElementById("customer_phone").value
         };
 
-        fetch(`https://www.e-com-easypay.com/v1/mobile-money/payment?cid=${cid}&token=${token}`, {
+        fetch(`https://www.e-com-easypay.com/sandbox/mobile-money/payment?cid=${cid}&token=${token}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(mobileMoneyData)
         })
-        .then(res => res.json())
-        .then(response => {
-            if (response.code == 1 && response.reference) {
-                messageDiv.innerHTML = "Une demande de paiement a été envoyée sur votre téléphone. Veuillez valider avec votre code PIN...";
-                messageDiv.style.color = "#0066cc";
-                // Start Polling API 3
-                startPolling(response.reference, baseUrl);
-            } else {
-                showError(response.message || "Erreur d'initialisation Mobile Money");
-            }
-        })
-        .catch(err => {
-            console.error(err);
-            showError("Erreur de connexion avec le serveur EasyPay.");
-        });
+            .then(res => res.json())
+            .then(response => {
+                if (response.code == 1 && response.reference) {
+                    messageDiv.innerHTML = "Une demande de paiement a été envoyée sur votre téléphone. Veuillez valider avec votre code PIN...";
+                    messageDiv.style.color = "#0066cc";
+                    // Start Polling API 3
+                    startPolling(response.reference, baseUrl);
+                } else {
+                    showError(response.message || response.error || "Erreur d'initialisation Mobile Money");
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                showError("Erreur de connexion avec le serveur EasyPay.");
+            });
 
     } else {
         // API 1 : Paiement par Carte Bancaire (avec redirection)
@@ -74,24 +74,24 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
             channels: [{ channel: "CREDIT CARD" }]
         };
 
-        fetch(`https://www.e-com-easypay.com/v1/payment/initialization?cid=${cid}&token=${token}`, {
+        fetch(`https://www.e-com-easypay.com/sandbox/payment/initialization?cid=${cid}&token=${token}`, {
             method: "POST",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(ccData)
         })
-        .then(res => res.json())
-        .then(response => {
-            if (response.code == 1) {
-                btnText.innerText = "Redirection vers la banque...";
-                window.location.href = "https://www.e-com-easypay.com/v1/payment/initialization?reference=" + response.reference;
-            } else {
-                showError(response.message || "Erreur d'initialisation de la carte bancaire");
-            }
-        })
-        .catch(err => {
-            console.error(err);
-            showError("Erreur de connexion avec le serveur EasyPay.");
-        });
+            .then(res => res.json())
+            .then(response => {
+                if (response.code == 1) {
+                    btnText.innerText = "Redirection vers la banque...";
+                    window.location.href = "https://www.e-com-easypay.com/sandbox/payment/initialization?reference=" + response.reference;
+                } else {
+                    showError(response.message || "Erreur d'initialisation de la carte bancaire");
+                }
+            })
+            .catch(err => {
+                console.error(err);
+                showError("Erreur de connexion avec le serveur EasyPay.");
+            });
     }
 
     // Fonction pour afficher une erreur et réinitialiser le bouton
@@ -107,7 +107,7 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
     function startPolling(reference, baseUrl) {
         let attempts = 0;
         const maxAttempts = 24; // 24 * 5s = 120s timeout (2 minutes max)
-        
+
         const poll = setInterval(() => {
             attempts++;
             if (attempts > maxAttempts) {
@@ -116,30 +116,30 @@ document.getElementById("paymentForm").addEventListener("submit", function (e) {
                 return;
             }
 
-            fetch(`https://www.e-com-easypay.com/v1/payment/${reference}/checking-payment`, {
+            fetch(`https://www.e-com-easypay.com/sandbox/payment/${reference}/checking-payment`, {
                 method: "POST"
             })
-            .then(res => res.json())
-            .then(data => {
-                if (data && data.payment) {
-                    const status = data.payment.status;
-                    if (status === "SUCCESS") {
-                        clearInterval(poll);
-                        window.location.href = baseUrl + "/success.html?reference=" + reference;
-                    } else if (status === "CANCELED") {
-                        clearInterval(poll);
-                        window.location.href = baseUrl + "/cancel.html?status=" + status;
-                    } else if (status === "DECLINED" || status === "FAILED") {
-                        clearInterval(poll);
-                        window.location.href = baseUrl + "/error.html?status=" + status;
+                .then(res => res.json())
+                .then(data => {
+                    if (data && data.payment) {
+                        const status = data.payment.status;
+                        if (status === "SUCCESS") {
+                            clearInterval(poll);
+                            window.location.href = baseUrl + "/success.html?reference=" + reference;
+                        } else if (status === "CANCELED") {
+                            clearInterval(poll);
+                            window.location.href = baseUrl + "/cancel.html?status=" + status;
+                        } else if (status === "DECLINED" || status === "FAILED") {
+                            clearInterval(poll);
+                            window.location.href = baseUrl + "/error.html?status=" + status;
+                        }
+                        // Si le statut est autre chose (PENDING), on continue la boucle
                     }
-                    // Si le statut est autre chose (PENDING), on continue la boucle
-                }
-            })
-            .catch(err => {
-                console.error("Polling error:", err);
-                // On ne bloque pas sur une erreur réseau temporaire pendant le polling
-            });
+                })
+                .catch(err => {
+                    console.error("Polling error:", err);
+                    // On ne bloque pas sur une erreur réseau temporaire pendant le polling
+                });
         }, 5000); // Vérification toutes les 5 secondes
     }
 });
